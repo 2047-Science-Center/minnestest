@@ -43,6 +43,7 @@ server() { # namn port hälsa mapp fil portvariabel
 
 stoppa() {
   stang_fonster
+  "$HERE/st2-ljud.sh" stoppa-vakt >/dev/null 2>&1 || true
   # Bara servrarna som st2-test.sh själv startade (pid-filerna) — aldrig andra stationers node-servrar.
   for n in skal mem logn; do
     [ -f "/tmp/st2-$n.pid" ] && kill "$(cat "/tmp/st2-$n.pid")" 2>/dev/null || true

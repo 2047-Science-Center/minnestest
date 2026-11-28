@@ -60,6 +60,8 @@ fi
 # --- Station 2: varje lur som egen namngiven enhet (XY-lur-A1/A2/B, st2-ljud.sh), om LUR_* är satta ---
 if [ -n "${LUR_A1:-}${LUR_B:-}" ] && command -v pactl >/dev/null 2>&1; then
   "$HERE/st2-ljud.sh" koppla || echo "kiosk.sh: kunde inte koppla lurarna (kör deploy/nuc/st2-ljud.sh lista)." >&2
+  # Vakten lagar XY-lurar-A om en A-lur glappar (annars blir den luren tyst tills omstart). Ersätter en gammal vakt.
+  [ -n "${LUR_A1:-}" ] && { nohup "$HERE/st2-ljud.sh" vakt >"${XDG_RUNTIME_DIR:-/tmp}/st2-ljud-vakt.log" 2>&1 & }
 fi
 
 # --- Station 2, EN sida per NUC (SIDA=A / SIDA=B): appens ljud i sidans lurar, aldrig i skärmen ---

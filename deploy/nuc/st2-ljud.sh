@@ -165,6 +165,91 @@ koll() {
   return "$fel"
 }
 
+# --- Vakten: laga XY-lurar-A efter ett glapp (Josef 2026-11-28) ---
+# Glappar en A-lur (donglen kopplas ur och in igen) hittar mikarna (remap-source) och B-lurens hörsnäcka
+# (remap-sink) tillbaka av sig själva. Men combine-sinken XY-lurar-A tappar den lurens hörsnäcka för gott
+# ("mod.combine-stream: target not found", minnest-01 13:16): den luren blir tyst tills stationen startas om.
+# Vakten ser när en ljudenhet kommer eller går, väntar tills det lugnat sig och bygger då om BARA XY-lurar-A
+# (mikarna rörs inte, så appens öppna lurspår lever kvar) och flyttar tillbaka Chromes ljud dit.
+#   bash deploy/nuc/st2-ljud.sh vakt     # kiosk.sh startar den efter "koppla" (en åt gången, pid-fil)
+#   bash deploy/nuc/st2-ljud.sh laga     # en kontroll + lagning nu (för hand)
+
+# Lurens hörsnäcka finns men saknas i XY-lurar-A? 0 = trasig (behöver lagas), 1 = hel eller inget att göra.
+a_trasig() {
+  local v s ut finns=0
+  [ -n "${LUR_A1:-}" ] || return 1
+  ut=$(pw-link -o 2>/dev/null) || return 1
+  pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx xy_lurar_A && finns=1
+  for v in LUR_A1 LUR_A2 LUR_A3; do
+    [ -n "${!v:-}" ] || continue
+    s=$(find_node UT "${!v}" 2>/dev/null) || continue   # luren är borta just nu: vänta tills den är tillbaka
+    [ "$finns" = 1 ] || return 0
+    printf '%s\n' "$ut" | grep -qxF "output.xy_lurar_A_${s}:output_FL" || return 0
+  done
+  return 1
+}
+
+laga_a() {
+  local sA=() v s id def
+  for v in LUR_A1 LUR_A2 LUR_A3; do
+    [ -n "${!v:-}" ] || continue
+    s=$(find_node UT "${!v}" 2>/dev/null) || continue
+    pactl set-sink-volume "$s" "$LUR_VOL_UT" 2>/dev/null || true
+    sA+=("$s")
+  done
+  [ "${#sA[@]}" -gt 0 ] || return 0
+  def=$(pactl get-default-sink 2>/dev/null || true)
+  for id in $(pactl list short modules 2>/dev/null | awk '/sink_name=xy_lurar_A/ {print $1}'); do
+    pactl unload-module "$id" 2>/dev/null || true
+  done
+  pactl load-module module-combine-sink sink_name=xy_lurar_A \
+    sink_properties=device.description=XY-lurar-A slaves="$(IFS=,; echo "${sA[*]}")" >/dev/null
+  [ "$def" = xy_lurar_A ] && pactl set-default-sink xy_lurar_A 2>/dev/null || true
+  # Sida A på egen NUC (SIDA=A): Chromes ljud hamnade på en annan utgång när XY-lurar-A togs bort → tillbaka.
+  # (SIDA=AB: route-loopen i st2-kiosk.sh flyttar själv tillbaka fönster A:s ljud inom 2 s.)
+  if [ "${SIDA:-}" = A ]; then
+    pactl -f json list sink-inputs 2>/dev/null | python3 -c '
+import sys, json
+try: d = json.load(sys.stdin)
+except Exception: d = []
+for x in d:
+    p = x.get("properties", {})
+    if "chrome" in (p.get("application.process.binary", "") + p.get("application.name", "")).lower():
+        print(x.get("index"), x.get("sink"))
+' | while read -r i sk; do
+      # Rör inte en ström som appen själv lagt i en egen xy-utgång.
+      pactl list short sinks 2>/dev/null | awk -v s="$sk" '$1==s {print $2}' | grep -q '^xy_lur_' && continue
+      pactl move-sink-input "$i" xy_lurar_A 2>/dev/null || true
+    done
+  fi
+  echo "st2-ljud: $(date +%H:%M:%S) XY-lurar-A lagad (${#sA[@]} lurar)."
+}
+
+laga() { if a_trasig; then laga_a; else echo "st2-ljud: XY-lurar-A är hel."; fi; }
+
+vakt() {
+  local pidfil="${XDG_RUNTIME_DIR:-/tmp}/st2-ljud-vakt.pid" gammal
+  gammal=$(cat "$pidfil" 2>/dev/null || true)
+  [ -n "$gammal" ] && [ "$gammal" != "$$" ] && kill "$gammal" 2>/dev/null || true
+  echo $$ >"$pidfil"
+  trap 'rm -f "$pidfil"' EXIT
+  echo "st2-ljud: vakten igång (pid $$)."
+  set +e
+  local sig forra="" n=0
+  while :; do
+    # Billig koll var 2:a sekund: har listan med utgångar ändrats? Annars en full kontroll var 30:e sekund.
+    sig=$(pactl list short sinks 2>/dev/null | awk '{print $2}' | sort | cksum)
+    n=$((n + 1))
+    if [ "$sig" != "$forra" ] || [ "$n" -ge 15 ]; then
+      n=0
+      [ "$sig" != "$forra" ] && [ -n "$forra" ] && sleep 3   # en lur kom/gick: låt det lugna sig först
+      forra=$(pactl list short sinks 2>/dev/null | awk '{print $2}' | sort | cksum)
+      if a_trasig; then sleep 2; a_trasig && laga_a; forra=$(pactl list short sinks 2>/dev/null | awk '{print $2}' | sort | cksum); fi
+    fi
+    sleep 2
+  done
+}
+
 case "${1:-koppla}" in
   lista) usb_nodes | column -t -s $'\t' ;;
   koppla) koppla ;;
@@ -172,5 +257,8 @@ case "${1:-koppla}" in
   loss) loss; echo "st2-ljud: XY-lur-* borttagna." ;;
   format) format ;;
   koll) koll ;;
-  *) echo "Användning: st2-ljud.sh lista|koppla|status|loss|format|koll" >&2; exit 1 ;;
+  laga) laga ;;
+  vakt) vakt ;;
+  stoppa-vakt) p=$(cat "${XDG_RUNTIME_DIR:-/tmp}/st2-ljud-vakt.pid" 2>/dev/null) && kill "$p" 2>/dev/null; echo "st2-ljud: vakten stoppad." ;;
+  *) echo "Användning: st2-ljud.sh lista|koppla|status|loss|format|koll|laga|vakt|stoppa-vakt" >&2; exit 1 ;;
 esac
