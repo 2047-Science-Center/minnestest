@@ -110,16 +110,30 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 # Vid uppstart kan lurdonglarna behöva några sekunder (st2-lurar-usb.service väcker dem ~10 s efter start).
 # JieLi-donglarna får ofta INGEN ljuddrivrutin vid kallstart (UAC3, -32) och vaknar bara av att dras ur och sättas i
 # (2026-11-26). Därför väntar vi upp till 10 min och ber om omkoppling — sedan startar stationen av sig själv.
+# Skylten ("Lurarna har inget ljud ännu") får bara synas medan stationen väntar på lurarna, aldrig under spelet
+# (Josef 2026-11-28: en kritisk notis försvinner inte av sig själv och låg kvar ovanpå spelet i timmar).
+# Därför sparas dess id och skylten stängs så fort lurarna svarar, och vid varje ny start.
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+SKYLT_ID_FIL="$XDG_RUNTIME_DIR/st2-skylt.id"
+skylt_bort() {
+  [ -s "$SKYLT_ID_FIL" ] || return 0
+  gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+    --method org.freedesktop.Notifications.CloseNotification "$(cat "$SKYLT_ID_FIL")" >/dev/null 2>&1 || true
+  rm -f "$SKYLT_ID_FIL"
+}
+skylt_bort
 lurar_ok=0
 for i in $(seq 1 300); do
   "$HERE/st2-ljud.sh" koll >/dev/null 2>&1 && { lurar_ok=1; break; }
   if [ "$i" = 15 ]; then
     echo "st2-test: lurarna har inget ljud — dra ur och sätt i dem en i taget, stationen startar sedan själv."
-    command -v notify-send >/dev/null 2>&1 && DISPLAY="${DISPLAY:-:0}" notify-send -u critical "Station 2" \
-      "Lurarna har inget ljud ännu. Dra ur och sätt i dem en i taget — stationen startar sedan själv." 2>/dev/null || true
+    command -v notify-send >/dev/null 2>&1 && DISPLAY="${DISPLAY:-:0}" notify-send -p -u critical "Station 2" \
+      "Lurarna har inget ljud ännu. Dra ur och sätt i dem en i taget — stationen startar sedan själv." \
+      >"$SKYLT_ID_FIL" 2>/dev/null || true
   fi
   sleep 2
 done
+skylt_bort
 if [ "$lurar_ok" = 0 ] && ! "$HERE/st2-ljud.sh" koll; then
   command -v notify-send >/dev/null 2>&1 && DISPLAY="${DISPLAY:-:0}" notify-send -u critical "Station 2" "En lur saknas på USB — se terminalen / st2-ljud.sh koll" 2>/dev/null || true
   exit 1
