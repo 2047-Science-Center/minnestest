@@ -54,11 +54,14 @@ stoppa() {
 if [ "${1:-}" = stopp ]; then stoppa; exit 0; fi
 if [ "${1:-}" = omstart ]; then stoppa; sleep 2; fi
 if [ "${1:-}" = uppdatera ]; then
+  # En NUC per sida (2026-11-26): sida A har bara manniska-eller-maskin, sida B bara forhoret → hoppa över det som saknas.
   for r in minnestest manniska-eller-maskin forhoret; do
+    [ -d "$BAS/$r/.git" ] || { echo "st2-test: $r finns inte på den här NUC:en — hoppar över"; continue; }
     echo "st2-test: uppdaterar $r"
     ( cd "$BAS/$r" && git pull --ff-only ) || { echo "st2-test: git pull misslyckades i $r" >&2; exit 1; }
   done
   for r in minnestest manniska-eller-maskin forhoret; do
+    [ -d "$BAS/$r/.git" ] || continue
     ( cd "$BAS/$r" && (npm ci --no-audit --no-fund >/tmp/st2-npm-$r.log 2>&1 || npm install --no-audit --no-fund >>/tmp/st2-npm-$r.log 2>&1) \
       && npm run build >>/tmp/st2-npm-$r.log 2>&1 ) || { echo "st2-test: bygget av $r misslyckades — se /tmp/st2-npm-$r.log" >&2; exit 1; }
     echo "st2-test: $r byggd"
