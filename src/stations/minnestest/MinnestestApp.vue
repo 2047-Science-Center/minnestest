@@ -13,6 +13,7 @@ import { config, ROLLVAL, ROLLVAL_OVERLAY_SETS, ROLLVAL_PORTRATT_SETS, ROTATION,
 import { audio } from '@/station-kit/audio/AudioEngine'
 import RotationScreens from '@/station-kit/rotation/RotationScreens.vue'
 import { initRotation, rotationOptions, DEFAULT_ORDER } from '@/station-kit/rotation/rotation'
+import { gruppEtikett } from '@/station-kit/rotation/grupp'
 import { kortFil } from '@/station-kit/spellage/spellage'
 import { pilotUi } from '@/station-kit/kiosk/kioskSkip'
 import SpellageKort from '@/station-kit/spellage/SpellageKort.vue'
@@ -74,6 +75,8 @@ const externNamn = ref<string[]>([])
 // Fönstertiteln följer sidan (två stationer på två NUC:ar): "Lögndetektorn — X&Y" / "Människotestet — X&Y".
 if (typeof document !== 'undefined') document.title = `${STATION_TITLE} — X&Y`
 const rotation = initRotation(rotationOptions({ ...ROTATION, side: mySide }))
+/** Gruppen som de inbäddade spelen visar ("GRUPP SORK", Josef 2026-11-30) — inte rosterns id ("testgrupp-2"). */
+const externGrupp = computed(() => gruppEtikett(rotation.state.groupName, rotation.state.group) ?? store.group.id)
 // Resultatet ut (station-kit/resultat): på när rotationen är på, överstyrs med ?result=1|0 / VITE_RESULT.
 {
   const rot = rotationOptions(ROTATION)
@@ -270,7 +273,7 @@ watch(
       :url="externUrl"
       :egna="egnaSegment(mySide)"
       :namn="externNamn"
-      :grupp="store.group.id"
+      :grupp="externGrupp"
       :mqtt-url="rotationOptions(ROTATION).mqttUrl || null"
       @skarp="store.externSkarp()"
       @klar="store.externKlar($event)"
