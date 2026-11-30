@@ -43,7 +43,7 @@ const LAGE_TEXT: Record<Lage, { ord: string; rad: string }> = {
   tavling: { ord: 'TÄVLING', rad: 'sida mot sida' },
   motValdi: { ord: 'MOT VALDI', rad: 'var och en mot VALdi' },
 }
-const lage = computed(() => (cfg.value.lage ? { lage: cfg.value.lage, ...LAGE_TEXT[cfg.value.lage] } : null))
+const lage = computed(() => (cfg.value.lage ? { lage: cfg.value.lage, ...LAGE_TEXT[cfg.value.lage], ...(cfg.value.lageText ?? {}) } : null))
 
 const egen = computed<SideId | null>(() => s.screenSide ?? null)
 const SIDES = ['A', 'B'] as const

@@ -334,7 +334,7 @@ export const SIDE_GAME: Record<SideId, Game> = { A: 'manniskotest', B: 'logndete
  * sedan 2026-11-25). Följer thisSide(): sida B = "Lögndetektorn", sida A och den delade vyn = "Människa eller maskin". Används överallt där
  * stationens namn visas (ENTRE/ROLLVAL.stationTitle → ankomstvyns mitt, incheckningen, rotationens skärmar).
  */
-export const STATION_TITLE: string = thisSide() === 'B' ? 'Lögndetektorn' : 'Människa eller maskin' // sida A heter så sedan 2026-11-24 (nytt spel)
+export const STATION_TITLE: string = thisSide() === 'B' ? 'Lögndetektorn' : 'Inlåsta' // sida A = Inlåsta sedan 2026-11-30 (ersätter Människa eller maskin)
 
 /**
  * ATTRACT-BILD PER NUC/SIDA (Josef 2026-11-19, två bilder i st2) bakom "Ställ er på rätt sida".
@@ -406,7 +406,7 @@ export const ENTRE: EntreConfig = {
   // XY-PLATSER (2026-11-18): A = Människa eller maskin, 3 telefonlurar = max 3; överskottet till
   // Lögndetektorn (en lur, turordning: 1 vid luren, resten i kö). Plats-id:n (B.mikrofon) oförändrade (SOM.md).
   roles: [
-    { letter: 'A', rollvalRoleId: 'akthetsgranskare', name: 'Teleingenjör', titel: 'Människa eller maskin', max: 3, plats: 'A.lur' },
+    { letter: 'A', rollvalRoleId: 'akthetsgranskare', name: 'Teleingenjör', titel: 'Inlåsta', max: 3, plats: 'A.lur' },
     {
       letter: 'B',
       rollvalRoleId: 'sanningsanalytiker',
@@ -419,9 +419,11 @@ export const ENTRE: EntreConfig = {
   ],
   station3d: 'minne',
   /** Spellägesmärket ① i ankomsten (xy-produktion/ankomst/UTVARDERING.md, spellage/FORSLAG ①). */
-  lage: 'motValdi',
+  /** Per sida (Josef 2026-11-30): A = Inlåsta, tre tillsammans mot VALdi; B = Lögndetektorn, var och en mot VALdi. */
+  lage: thisSide() === 'B' ? 'motValdi' : 'samarbete',
+  lageText: thisSide() === 'B' ? undefined : { ord: 'TILLSAMMANS', rad: 'ni tre mot VALdi' },
   sides: {
-    A: { id: 'A', label: 'Människa eller maskin' },
+    A: { id: 'A', label: 'Inlåsta' },
     B: { id: 'B', label: 'Lögndetektorn' },
   },
   voteMode: 'skarm',
@@ -430,7 +432,7 @@ export const ENTRE: EntreConfig = {
   /** Stationsintrot (hype-klipp ~5–6 s) efter "Ställ er på rätt sida". Saknas filen → hoppas över.
    *  Två stationer på två NUC:ar (Josef 2026-11-19): eget klipp per sida (thisSide()).
    *  Sida B = logndetektorn.mp4. Sida A och den delade vyn = manniska-eller-maskin.mp4 (sedan 2026-11-25). */
-  introClip: `${import.meta.env.BASE_URL}media/stationsintro/${thisSide() === 'B' ? 'logndetektorn' : 'manniska-eller-maskin'}.mp4`,
+  introClip: `${import.meta.env.BASE_URL}media/stationsintro/${thisSide() === 'B' ? 'logndetektorn' : 'inlasta'}.mp4`,
   /** Rollsekvensen efter introt (inga klick): brygga → kort A → klipp A → brygga → kort B → klipp B → valet.
    *  Rollnamn/valvfärg enligt station-kit/stationsintro/README.md (Josef 2026-11-19). */
   rollkort: { A: 'TELEINGENJÖR', B: 'SYSTEMUTVECKLARE', valvfarg: '#ff5a3c', sprak: config.lang === 'no' ? 'no' : 'sv' },
