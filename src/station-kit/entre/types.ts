@@ -158,6 +158,8 @@ export interface EntreConfig {
   attractBild?: string | null
   /** Spelläget (spellage ①): märket överst i ankomsten — symbolen + SAMARBETE/TÄVLING/MOT VALDI. Saknas → inget märke. */
   lage?: Lage
+  /** Egen text på spellägesmärket (t.ex. st2 A Inlåsta: TILLSAMMANS / ni tre mot VALdi). Saknas → standardtexten för `lage`. */
+  lageText?: { ord: string; rad: string }
   rollkort?: {
     /** Rollnamnen på korten, [roll A, roll B] (t.ex. "Labbtekniker", "Forensiker"). */
     A: string
