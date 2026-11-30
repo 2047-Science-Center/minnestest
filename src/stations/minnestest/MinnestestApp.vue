@@ -190,6 +190,7 @@ function startaSidansSpel(): void {
 onMounted(() => {
   store.init()
   entre.attachTransport(store.transport())
+  rotation.attachTransport(store.transport()) // operatörspanelens "börja om" når stationens andra skärm
 })
 
 watch(
